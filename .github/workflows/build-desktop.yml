@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-15-intel   # GitHub's Apple-silicon Macs are often busy; the app is still built for every Mac
             target: mac
           - os: windows-latest
             target: win
@@ -53,6 +53,7 @@ jobs:
 
   release:
     needs: build
+    if: ${{ !cancelled() }}   # publish whatever was built, even if one system failed
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
