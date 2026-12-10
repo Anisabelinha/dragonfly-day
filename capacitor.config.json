@@ -1,0 +1,11 @@
+{
+  "appId": "com.dragonflyday.app",
+  "appName": "Dragonfly Day",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_df",
+      "iconColor": "#3E9C95"
+    }
+  }
+}

@@ -1,0 +1,73 @@
+name: Build Dragonfly Day desktop app (Mac, Windows, Linux)
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'index.html', 'desktop/**', '.github/workflows/build-desktop.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: mac
+          - os: windows-latest
+            target: win
+          - os: ubuntu-latest
+            target: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Put the shared app inside the desktop app
+        shell: bash
+        run: mkdir -p desktop/app && cp index.html desktop/app/index.html
+
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --${{ matrix.target }} --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.target }}
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/*.exe
+            desktop/dist/*.AppImage
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Publish as a download (Releases)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-${{ github.run_number }}
+          name: Dragonfly Day for Mac, Windows and Linux (build ${{ github.run_number }})
+          body: |
+            **Mac:** download the `.dmg`, open it and drag Dragonfly Day to Applications.
+            **Windows:** download the `.exe` and run it.
+            **Linux:** download the `.AppImage`, make it executable (right-click › Properties › Allow executing) and open it.
+          files: out/*
+          make_latest: false

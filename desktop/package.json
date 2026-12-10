@@ -1,0 +1,83 @@
+{
+  "name": "dragonfly-day-desktop",
+  "productName": "Dragonfly Day",
+  "version": "1.0.0",
+  "description": "Dragonfly Day: a gentle daily rhythm",
+  "main": "main.js",
+  "author": "Dragonfly Day",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:win": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.6.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.dragonflyday.desktop",
+    "productName": "Dragonfly Day",
+    "artifactName": "dragonfly-day-${os}-${arch}.${ext}",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**",
+      "build/tray*.png",
+      "build/icon.png"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "identity": "-",
+      "extendInfo": {
+        "NSCameraUsageDescription": "The camera is used only to read the QR code of the Wi-Fi sync."
+      }
+    },
+    "dmg": {
+      "title": "Dragonfly Day"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Dragonfly Day"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Office",
+      "maintainer": "Dragonfly Day"
+    }
+  }
+}
