@@ -207,6 +207,25 @@ textarea.paste{width:100%;min-height:70px;font-family:ui-monospace,Menlo,monospa
 #toast{position:fixed;left:50%;bottom:calc(84px + var(--sab));transform:translate(-50%,200%);background:var(--ink);color:var(--bg);padding:11px 20px;border-radius:999px;font-weight:800;transition:transform .3s cubic-bezier(.3,1.5,.5,1);z-index:80;max-width:90vw;text-align:center}
 #toast.show{transform:translate(-50%,0)}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* repeating reminders, start again */
+.remgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.remgrid label{display:grid;gap:4px;font-size:.82rem;font-weight:800;color:var(--muted)}
+.remgrid input,.remgrid select,.until input{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-height:40px;width:100%;color:var(--ink);font:inherit;font-weight:600}
+.trow{display:flex;gap:6px}.trow input{flex:1;min-width:0}
+.repbox{margin-top:8px;padding:10px 12px;border:1px dashed var(--line);border-radius:14px;background:color-mix(in srgb,var(--soft) 60%,transparent)}
+.repbox .days{margin-bottom:6px}
+.tchips{display:flex;flex-wrap:wrap;gap:6px}
+.tchip{display:inline-flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 10px;font-weight:800;font-size:.9rem}
+.tchip button{border:0;background:var(--soft);border-radius:50%;width:24px;height:24px;font-weight:900;color:var(--muted)}
+.until{display:flex;align-items:center;gap:8px;font-size:.85rem;font-weight:800;color:var(--muted);margin-top:4px}.until input{width:auto}
+.reprow .rk{flex:none}.reprow .tx{display:grid}.rr{font-size:.8rem;color:var(--muted);font-weight:700}
+.btn.danger{color:#B4533F;border-color:color-mix(in srgb,#B4533F 45%,var(--line))}
+@media (max-width:560px){ .remgrid{grid-template-columns:1fr 1fr} .remgrid label:nth-child(2){grid-column:1/-1;order:3} }
+.remgrid>label{min-width:0}.remgrid input,.remgrid select{min-width:0;max-width:100%}
+/* the empty message bubble must not peek out above the tab bar */
+#toast{opacity:0;visibility:hidden;transition:transform .3s,opacity .2s,visibility 0s .3s}
+#toast.show{opacity:1;visibility:visible;transition:transform .3s,opacity .2s}
 </style>
 </head>
 <body>
@@ -311,14 +330,25 @@ textarea.paste{width:100%;min-height:70px;font-family:ui-monospace,Menlo,monospa
       <h3>New reminder</h3>
       <div class="addrem">
         <input id="rText" placeholder="What should you remember?">
-        <input id="rDate" type="date"><input id="rTime" type="time" title="Optional time (an alarm will ring)">
+      </div>
+      <div class="remgrid">
+        <label><span id="rDateL">Day</span><input id="rDate" type="date"></label>
+        <label><span>Time (optional)</span><span class="trow"><input id="rTime" type="time" title="Optional time (an alarm will ring)"><button class="btn small" id="rTimeAdd" type="button" hidden title="Add another time">+ time</button></span></label>
+        <label><span>Repeat</span><select id="rRep"><option value="">Never</option><option value="daily">Every day</option><option value="weekly">On chosen weekdays</option><option value="monthly">Every month</option><option value="yearly">Every year</option></select></label>
+      </div>
+      <div id="rRepBox" class="repbox" hidden>
+        <div class="days" id="rDays" hidden></div>
+        <div class="tchips" id="rTimesL"></div>
+        <p class="hint" id="rRepHint" style="margin:4px 0"></p>
+        <label class="until">Ends (optional) <input id="rUntil" type="date"></label>
       </div>
       <div class="more">
         <div class="seg" id="rKind"><button data-k="work" class="on">💼 Work</button><button data-k="personal">🌸 Personal</button></div>
         <button class="btn primary" id="rAdd">Add reminder</button>
       </div>
-      <p class="hint">With a time, a gentle alarm rings at that moment. Without one, the reminder simply waits for you on that day.</p>
+      <p class="hint">With a time, a gentle alarm rings at that moment. Without one, the reminder simply waits for you on that day. To ring at several times (e.g. 8:00 and 20:00), choose a repeat, pick a time and tap “+ time” for each one.</p>
     </div>
+    <div class="card"><h3>🔁 Repeating</h3><div id="rRepList"></div></div>
     <div class="cols">
       <div class="card"><h3>💼 Work</h3><div id="rWork"></div></div>
       <div class="card"><h3>🌸 Personal</h3><div id="rPers"></div></div>
@@ -368,6 +398,15 @@ textarea.paste{width:100%;min-height:70px;font-family:ui-monospace,Menlo,monospa
       <h3>Backup</h3>
       <div class="more"><button class="btn small" id="bkSave">💾 Save a copy</button><button class="btn small" id="bkOpen">📂 Open a copy</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
       <p class="hint">Your day stays only on this device. Save a copy now and then.</p>
+    </div>
+    <div class="card" id="resetBox">
+      <h3>🌱 Start again</h3>
+      <p class="hint">Clear your data on this device. Before anything is cleared, a copy is kept so you can go back (button under Sync). Save a copy first if you want to keep it.</p>
+      <div class="more">
+        <button class="btn small" data-reset="history">🧹 Clear habit ticks and notes</button>
+        <button class="btn small" data-reset="rems">📝 Delete all reminders</button>
+        <button class="btn small danger" data-reset="all">🌱 Reset everything</button>
+      </div>
     </div>
   </section>
 </div>
@@ -12906,23 +12945,62 @@ function currentBlockId(){
   for(const b of bl) if(toMin(b.time) <= m) cur = b.id;
   return cur;
 }
-function remWhen(r){
-  const late = r.date < todayISO() || (r.date===todayISO() && r.time && r.time < hmNow());
-  let s = r.date===todayISO() ? (r.time || "") : new Date(parseISO(r.date)).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}) + (r.time ? " " + r.time : "");
-  return `<span class="when ${late && !r.done ? "late" : ""}">${esc(s)}</span>`;
+/* ---- repeating reminders: every day, on chosen weekdays, every month or every year, at one or more times ---- */
+const isRep = r => !!(r && r.rep && r.rep.type);
+const DAYFULL_ = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const lastDay = (y,m) => new Date(y, m+1, 0).getDate();
+function repOn(r, d){
+  const p = r.rep; if(d < r.date || (p.until && d > p.until)) return false;
+  const x = parseISO(d), st = parseISO(r.date);
+  if(p.type==="daily") return true;
+  if(p.type==="weekly") return (p.days||[]).includes(x.getDay());
+  if(p.type==="monthly") return x.getDate()===Math.min(st.getDate(), lastDay(x.getFullYear(), x.getMonth()));
+  if(p.type==="yearly") return x.getMonth()===st.getMonth() && x.getDate()===Math.min(st.getDate(), lastDay(x.getFullYear(), x.getMonth()));
+  return false;
 }
-function remLine(r){
-  return `<div class="rem ${r.done ? "done" : ""}" data-rid="${r.id}"><button class="ck" data-a="ck" title="Done">✓</button><span class="tx">${esc(r.text)}</span>${remWhen(r)}<button class="x" data-a="del" title="Delete">×</button></div>`;
+const ord = n => n + (n%10===1 && n!==11 ? "st" : n%10===2 && n!==12 ? "nd" : n%10===3 && n!==13 ? "rd" : "th");
+function repText(r){
+  const p = r.rep, st = parseISO(r.date); let s;
+  if(p.type==="daily") s = "Every day";
+  else if(p.type==="weekly"){ const ds = [1,2,3,4,5,6,0].filter(i=>(p.days||[]).includes(i)); s = ds.length===7 ? "Every day" : ds.join()==="1,2,3,4,5" ? "Weekdays" : ds.join()==="6,0" ? "Weekends" : "Every " + ds.map(i=>DAYN[i]).join(", "); }
+  else if(p.type==="monthly") s = "Every month on the " + ord(st.getDate());
+  else s = "Every year on " + st.getDate() + " " + MONTHS[st.getMonth()];
+  const ts = (p.times||[]).filter(Boolean);
+  if(ts.length) s += " · " + ts.join(", ");
+  if(p.until) s += " · until " + parseISO(p.until).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+  return s;
+}
+// the reminders of one day, one row each (a repeating reminder with two times gives two rows)
+function remRowsOn(d, kind, carry){
+  const rows = [];
+  for(const r of liveRems()){
+    if(kind && r.kind!==kind) continue;
+    if(isRep(r)){ if(!repOn(r, d)) continue;
+      const ts = (r.rep.times||[]).filter(Boolean); for(const t of (ts.length ? ts : [""])) rows.push({r, d, time:t, rep:true, done:!!(r.doneOn||{})[d+"@"+t]}); }
+    else if(r.date===d || (carry && r.date<d && !r.done)) rows.push({r, d:r.date, time:r.time||"", rep:false, done:!!r.done});
+  }
+  return rows.sort((a,c)=>(a.done-c.done) || String(a.time||"99").localeCompare(String(c.time||"99")));
+}
+const oneRow = r => ({r, d:r.date, time:r.time||"", rep:false, done:!!r.done});
+function remWhen(x){
+  const t0 = todayISO(), late = !x.done && (x.d < t0 || (x.d===t0 && x.time && x.time < hmNow()));
+  let s = x.d===t0 || x.rep ? (x.time || "") : new Date(parseISO(x.d)).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}) + (x.time ? " " + x.time : "");
+  return `<span class="when ${late ? "late" : ""}">${x.rep ? "🔁 " : ""}${esc(s)}</span>`;
+}
+function remLine(x){
+  if(!x.r) x = oneRow(x);
+  return `<div class="rem ${x.done ? "done" : ""}" data-rid="${x.r.id}" data-d="${x.d}" data-t="${esc(x.time)}"><button class="ck" data-a="ck" title="Done">✓</button><span class="tx">${esc(x.r.text)}</span>${remWhen(x)}<button class="x" data-a="del" title="Delete">×</button></div>`;
 }
 // work reminders of a day, placed in the right work block (overdue ones from earlier days show today)
 function workRemsFor(b, dateStr){
   const works = blocksOn(dateStr).filter(x=>x.work); if(!works.length) return [];
   const isToday = dateStr===todayISO();
-  return liveRems().filter(r=>r.kind==="work" && (r.date===dateStr || (isToday && r.date<dateStr && !r.done))).filter(r=>{
-    let target = r.blockId && works.some(w=>w.id===r.blockId) ? r.blockId : null;
-    if(!target){ target = works[0].id; if(r.time) for(const w of works) if(toMin(w.time) <= toMin(r.time)) target = w.id; }
+  return remRowsOn(dateStr, "work", isToday).filter(x=>{
+    const r = x.r; let target = r.blockId && works.some(w=>w.id===r.blockId) ? r.blockId : null;
+    if(!target){ target = works[0].id; if(x.time) for(const w of works) if(toMin(w.time) <= toMin(x.time)) target = w.id; }
     return target===b.id;
-  }).sort((a,c)=>(a.done-c.done) || String(a.time||"99").localeCompare(String(c.time||"99")));
+  });
 }
 function renderToday(){
   const d = parseISO(viewDate), t = todayISO();
@@ -12955,7 +13033,7 @@ function renderToday(){
   $("#dayEl").innerHTML = h || `<p class="empty">Nothing planned for this day.</p>`;
   $$("#dayEl .note").forEach(autoGrow);
   const isToday = viewDate===t;
-  const pers = liveRems().filter(r=>r.kind==="personal" && (r.date===viewDate || (isToday && r.date<viewDate && !r.done))).sort((a,c)=>(a.done-c.done) || String(a.time||"99").localeCompare(String(c.time||"99")));
+  const pers = remRowsOn(viewDate, "personal", isToday);
   $("#persToday").innerHTML = pers.length ? pers.map(remLine).join("") : `<p class="hint" style="margin:0">No personal reminders for this day.</p>`;
 }
 function autoGrow(el){ el.style.height = "auto"; el.style.height = Math.min(180, Math.max(42, el.scrollHeight+2)) + "px"; }
@@ -12984,8 +13062,17 @@ $("#dayEl").addEventListener("click", e=>{
 function remClick(e){
   const row = e.target.closest(".rem"); if(!row) return false; const r = state.reminders.find(x=>x.id===row.dataset.rid); if(!r) return false;
   const a = e.target.closest("[data-a]")?.dataset.a;
-  if(a==="ck"){ r.done = !r.done; r.u = now(); save(); render(); if(r.done) toast("Done ✨"); }
-  if(a==="del"){ r.deleted = true; r.u = now(); save(); render(); toast("Reminder deleted"); }
+  if(a==="ck"){
+    let v;
+    if(isRep(r)){ const k = row.dataset.d + "@" + (row.dataset.t||""); r.doneOn = r.doneOn || {}; v = !r.doneOn[k]; if(v) r.doneOn[k] = 1; else delete r.doneOn[k];
+      for(const key of Object.keys(r.doneOn)) if(key.slice(0,10) < addDays(todayISO(),-120)) delete r.doneOn[key]; }
+    else { r.done = v = !r.done; }
+    r.u = now(); save(); render(); if(v) toast("Done ✨");
+  }
+  if(a==="del"){
+    if(isRep(r) && !confirm(`Delete the repeating reminder “${r.text}” on every day?`)) return true;
+    r.deleted = true; r.u = now(); save(); render(); toast("Reminder deleted");
+  }
   return true;
 }
 $("#persToday").addEventListener("click", remClick);
@@ -12996,20 +13083,49 @@ $("#pText").addEventListener("keydown", e=>{ if(e.key==="Enter") addPersonal(); 
 /* ================= reminders tab ================= */
 let remKind = "work";
 $("#rKind").onclick = e=>{ const b = e.target.closest("button"); if(!b) return; remKind = b.dataset.k; $$("#rKind button").forEach(x=>x.classList.toggle("on", x===b)); };
+let repTimes = [], repDays = [];
+function repUI(){
+  const type = $("#rRep").value, on = !!type;
+  $("#rRepBox").hidden = !on; $("#rDays").hidden = type!=="weekly";
+  $("#rDateL").textContent = on ? "Starts" : "Day";
+  if(type==="weekly" && !repDays.length){ const wd = parseISO($("#rDate").value || todayISO()).getDay(); repDays = [wd]; }
+  $("#rDays").innerHTML = [1,2,3,4,5,6,0].map(i=>`<button data-day="${i}" class="${repDays.includes(i)?"on":""}">${DAYN[i]}</button>`).join("");
+  $("#rTimesL").innerHTML = repTimes.map(t=>`<span class="tchip">${esc(t)}<button data-tx="${esc(t)}" title="Remove">×</button></span>`).join("");
+  const st = parseISO($("#rDate").value || todayISO());
+  $("#rRepHint").textContent = type==="monthly" ? `On the ${ord(st.getDate())} of every month (the last day in shorter months).`
+    : type==="yearly" ? `Every year on ${st.getDate()} ${MONTHS[st.getMonth()]}.` : type==="daily" ? "Every day." : type==="weekly" ? "On the days you choose." : "";
+  $("#rTimeAdd").hidden = !on;
+}
+$("#rRep").onchange = repUI; $("#rDate").addEventListener("change", repUI);
+$("#rDays").onclick = e=>{ const b = e.target.closest("[data-day]"); if(!b) return; const i = Number(b.dataset.day); repDays = repDays.includes(i) ? repDays.filter(x=>x!==i) : [...repDays, i]; repUI(); };
+$("#rTimeAdd").onclick = ()=>{ const t = $("#rTime").value; if(!t){ $("#rTime").focus(); toast("Choose a time first"); return; } if(!repTimes.includes(t)) repTimes = [...repTimes, t].sort(); $("#rTime").value = ""; repUI(); };
+$("#rTimesL").onclick = e=>{ const x = e.target.closest("[data-tx]"); if(x){ repTimes = repTimes.filter(t=>t!==x.dataset.tx); repUI(); } };
 function addRem(){ const text = $("#rText").value.trim(); if(!text){ $("#rText").focus(); return; }
-  state.reminders.push({id:uid(), kind:remKind, text, date:$("#rDate").value || todayISO(), time:$("#rTime").value || "", done:false, u:now()});
-  $("#rText").value = ""; $("#rTime").value = ""; save(); renderRem(); toast("Reminder added"); }
+  const type = $("#rRep").value, date = $("#rDate").value || todayISO();
+  if(type){
+    const times = [...new Set([...repTimes, $("#rTime").value].filter(Boolean))].sort();
+    if(type==="weekly" && !repDays.length){ toast("Choose at least one day"); return; }
+    const until = $("#rUntil").value; if(until && until < date){ toast("The end date is before the start"); return; }
+    state.reminders.push({id:uid(), kind:remKind, text, date, time:"", rep:{type, days:type==="weekly" ? [...repDays].sort() : [], times, until:until||""}, doneOn:{}, done:false, u:now()});
+  } else state.reminders.push({id:uid(), kind:remKind, text, date, time:$("#rTime").value || "", done:false, u:now()});
+  $("#rText").value = ""; $("#rTime").value = ""; $("#rUntil").value = ""; repTimes = []; repDays = []; $("#rRep").value = ""; repUI();
+  save(); renderRem(); toast(type ? "Repeating reminder added 🔁" : "Reminder added"); }
 $("#rAdd").onclick = addRem;
 $("#rText").addEventListener("keydown", e=>{ if(e.key==="Enter") addRem(); });
 function renderRem(){
   if(!$("#rDate").value) $("#rDate").value = todayISO();
-  const open = liveRems().filter(r=>!r.done).sort((a,c)=>(a.date+(a.time||"99")).localeCompare(c.date+(c.time||"99")));
+  repUI();
+  const open = liveRems().filter(r=>!r.done && !isRep(r)).sort((a,c)=>(a.date+(a.time||"99")).localeCompare(c.date+(c.time||"99")));
   const list = k => { const l = open.filter(r=>r.kind===k); return l.length ? l.map(remLine).join("") : `<p class="hint" style="margin:0">Nothing waiting. 🍃</p>`; };
   $("#rWork").innerHTML = list("work"); $("#rPers").innerHTML = list("personal");
-  const done = liveRems().filter(r=>r.done).sort((a,c)=>(c.u||0)-(a.u||0)).slice(0,60);
+  const reps = liveRems().filter(isRep).sort((a,c)=>a.kind.localeCompare(c.kind) || a.text.localeCompare(c.text));
+  $("#rRepList").innerHTML = reps.length ? reps.map(r=>{ const ended = r.rep.until && r.rep.until < todayISO();
+    return `<div class="rem reprow ${ended ? "done" : ""}" data-rid="${r.id}"><span class="rk">${r.kind==="work" ? "💼" : "🌸"}</span><span class="tx">${esc(r.text)}<span class="rr">${esc(repText(r))}${ended ? " · ended" : ""}</span></span><button class="x" data-a="del" title="Delete">×</button></div>`; }).join("")
+    : `<p class="hint" style="margin:0">None yet. Choose “Repeat” when you add a reminder.</p>`;
+  const done = liveRems().filter(r=>r.done && !isRep(r)).sort((a,c)=>(c.u||0)-(a.u||0)).slice(0,60);
   $("#rDone").innerHTML = done.length ? done.map(remLine).join("") : `<p class="hint" style="margin:0">None yet.</p>`;
 }
-["#rWork","#rPers","#rDone"].forEach(s=>$(s).addEventListener("click", remClick));
+["#rWork","#rPers","#rDone","#rRepList"].forEach(s=>$(s).addEventListener("click", remClick));
 
 /* ================= progress ================= */
 let range = 7;
@@ -13101,15 +13217,30 @@ $("#bkSave").onclick = ()=>{ download(`dragonfly-day-${todayISO()}.json`, JSON.s
 $("#bkOpen").onclick = ()=>$("#bkFile").click();
 $("#bkFile").onchange = e=>{ const f = e.target.files[0]; e.target.value = ""; if(!f) return; f.text().then(txt=>{ try{ const d = JSON.parse(txt); if(d.app!=="dragonfly-day") throw 0; if(!confirm("Replace everything on this device with this copy?")) return; keepUndo("opening a copy"); state = fix(d); save(); render(); toast("Copy opened"); }catch(err){ toast("That file is not a Dragonfly Day copy"); } }); };
 
+/* ================= start again ================= */
+$("#resetBox").addEventListener("click", e=>{
+  const a = e.target.closest("[data-reset]")?.dataset.reset; if(!a) return;
+  const ask = {history:"Clear all your habit ticks and notes? Your day's plan and your reminders stay.",
+    rems:"Delete all reminders, the one-off and the repeating ones?",
+    all:"Delete EVERYTHING and start again with the original plan? Habits, notes, reminders and your changes to the day will be gone."}[a];
+  if(!confirm(ask)) return;
+  if(a==="all" && !confirm("Are you sure? This cannot be undone, except with the copy this device keeps (button “Go back” under Sync).")) return;
+  keepUndo(a==="all" ? "starting again" : a==="rems" ? "deleting the reminders" : "clearing the history");
+  if(a==="history"){ state.logs = {}; }
+  if(a==="rems"){ for(const r of state.reminders){ if(!r.deleted){ Object.keys(r).forEach(k=>{ if(!["id"].includes(k)) delete r[k]; }); r.deleted = true; r.u = now(); } } }
+  if(a==="all"){ state = defaults(); state.settingsU = now(); loadPrefs(); prefs.fired = {}; prefs.snooze = []; savePrefs(); }
+  save(); renderUndo(); render(); toast(a==="all" ? "A fresh start 🍃" : "Done");
+});
+
 /* ================= alarms ================= */
 // everything that should ring on a given day: the parts of the day with an alarm, and reminders with a time
 function eventsOn(dateStr){
   const ev = [];
   for(const b of blocksOn(dateStr)) if(b.alarm && b.sound && b.sound!=="none") ev.push({key:"b:"+b.id, at:b.time, title:b.title, sound:b.sound, bid:b.id});
-  for(const r of liveRems()) if(!r.done && r.date===dateStr && r.time) ev.push({key:"r:"+r.id, at:r.time, title:r.text, sound:state.remSound[r.kind]||"work", rid:r.id, kind:r.kind});
+  for(const x of remRowsOn(dateStr)) if(!x.done && x.time) ev.push({key:"r:"+x.r.id+(x.rep ? "@"+x.time : ""), at:x.time, title:x.r.text, sound:state.remSound[x.r.kind]||"work", rid:x.r.id, kind:x.r.kind, rd:dateStr});
   return ev;
 }
-function eventByKey(key, dateStr){ return eventsOn(dateStr || todayISO()).find(e=>e.key===key) || (key.startsWith("b:") && blockById(key.slice(2)) ? (b=>({key, at:b.time, title:b.title, sound:b.sound, bid:b.id}))(blockById(key.slice(2))) : null) || (key.startsWith("r:") ? (r=>r && ({key, at:r.time, title:r.text, sound:state.remSound[r.kind], rid:r.id, kind:r.kind}))(state.reminders.find(x=>x.id===key.slice(2))) : null); }
+function eventByKey(key, dateStr){ return eventsOn(dateStr || todayISO()).find(e=>e.key===key) || (key.startsWith("b:") && blockById(key.slice(2)) ? (b=>({key, at:b.time, title:b.title, sound:b.sound, bid:b.id}))(blockById(key.slice(2))) : null) || (key.startsWith("r:") ? (([id,tm])=>(r=>r && ({key, at:tm||r.time, title:r.text, sound:state.remSound[r.kind], rid:r.id, kind:r.kind, rd:dateStr||todayISO()}))(state.reminders.find(x=>x.id===id)))(key.slice(2).split("@")) : null); }
 let ALARM = null;
 function showAlarm(ev, withSound){
   ALARM = ev; const secColor = ev.bid ? {m:"var(--morning)",a:"var(--afternoon)",n:"var(--night)"}[blockById(ev.bid)?.sec] : "var(--accent2)";
@@ -13137,7 +13268,9 @@ $("#alarmCard").addEventListener("click", e=>{
   if(hb){ const k = ALARM.bid+":"+hb.dataset.h, v = !isDone(d,k); setDone(d,k,v); hb.classList.toggle("on",v); if(!FLOATING) render(); return; }
   const a = e.target.closest("[data-a]")?.dataset.a; if(!a) return;
   if(a==="snooze"){ loadPrefs(); prefs.snooze.push({key:ALARM.key, at:now()+10*60000}); savePrefs(); if(NATIVE) snoozeNative(ALARM); toast("See you in 10 minutes 💤"); closeAlarm(); }
-  if(a==="rdone"){ const r = state.reminders.find(x=>x.id===ALARM.rid); if(r){ r.done = true; r.u = now(); save(); } closeAlarm(); if(!FLOATING) render(); }
+  if(a==="rdone"){ const r = state.reminders.find(x=>x.id===ALARM.rid);
+    if(r){ if(isRep(r)){ r.doneOn = r.doneOn || {}; r.doneOn[(ALARM.rd||todayISO()) + "@" + ALARM.at] = 1; } else r.done = true; r.u = now(); save(); }
+    closeAlarm(); if(!FLOATING) render(); }
   if(a==="open"){ window.wgDesktop.openMain(); closeAlarm(); }
   if(a==="ok") closeAlarm();
 });
